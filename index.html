@@ -20,19 +20,19 @@
     html,body{height:100%;margin:0;font-family:Prompt, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans Thai", sans-serif;background:linear-gradient(#060b1a,#0a1325 30%,#0a1325);color:var(--text)}
     .app{display:grid;grid-template-columns:340px 1fr;gap:16px;height:100dvh;padding:16px}
     @media (max-width:900px){.app{grid-template-columns:1fr;gap:12px;height:auto;min-height:100dvh;padding:12px}.panel{order:2;height:auto}.stage{min-height:60dvh}}
-@media (max-width:600px){
-  body{font-size:15px}
-  .app{padding:12px 10px calc(12px + env(safe-area-inset-bottom));}
-  .panel{gap:10px}
-  .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(110px,1fr);grid-template-columns:none;overflow-x:auto;gap:8px;padding-bottom:6px;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory}
-  .chip{scroll-snap-align:start}
-  .mini{height:56px}
-  .row{flex-wrap:wrap}
-  .btn{width:100%}
-  .toolbar{left:50%;right:auto;transform:translateX(-50%);bottom:12px;top:auto}
-  .msg,.bubble{font-size:12px;max-width:80vw}
-  .stage{min-height:66dvh}
-}
+    @media (max-width:600px){
+      body{font-size:15px}
+      .app{padding:12px 10px calc(12px + env(safe-area-inset-bottom));}
+      .panel{gap:10px}
+      .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(110px,1fr);grid-template-columns:none;overflow-x:auto;gap:8px;padding-bottom:6px;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory}
+      .chip{scroll-snap-align:start}
+      .mini{height:56px}
+      .row{flex-wrap:wrap}
+      .btn{width:100%}
+      .toolbar{left:50%;right:auto;transform:translateX(-50%);bottom:12px;top:auto}
+      .msg,.bubble{font-size:12px;max-width:80vw}
+      .stage{min-height:66dvh}
+    }
 
     /* Left control panel */
     .panel{backdrop-filter: blur(8px);background:var(--panel);border:1px solid #223158;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
@@ -61,7 +61,7 @@
     .moon{position:absolute;top:40px;right:60px;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6cc 0%,#ffe58a 35%,#ffd36b 60%,#f7b84b 100%);box-shadow:0 0 40px #ffd36b88}
 
     /* Water */
-    .water{position:absolute;left:0;right:0;bottom:0;height:54%;background:linear-gradient(#0b2040,#08203b 28%, var(--water) 60%);overflow:hidden}
+    .water{position:absolute;left:0;right:0;bottom:0;height:54%;background:linear-gradient(#0b2040,#08203b 28%, var(--water) 60%);overflow:hidden;z-index:1}
     .wave{position:absolute;left:-25%;right:-25%;height:55%;bottom:-10%;background:repeating-linear-gradient( to right, var(--water2) 0 6px, transparent 6px 20px);opacity:.18;border-radius:50%;filter:blur(6px)}
 
     /* Messages */
@@ -75,7 +75,7 @@
     .fw{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:3;background:transparent}
 
     /* Krathong base styles */
-    .krathong{position:absolute;will-change:transform;contain:layout paint;}
+    .krathong{position:absolute;will-change:transform;contain:layout paint;z-index:2;cursor:pointer}
     .krathong svg{display:block}
     .ripples{position:absolute;inset:0;pointer-events:none}
 
@@ -295,7 +295,14 @@
     }
 
     function escapeHtml(str){
-      return str.replace(/[&<>\"]/g, s=>({"&":"&amp;","<":"&lt;","^":"","\"":"&quot;",">":"&gt;"}[s]||s));
+      if (typeof str !== 'string') return '';
+      return str.replace(/[&<>"']/g, (s)=> ({
+        '&':'&amp;',
+        '<':'&lt;',
+        '"':'&quot;',
+        "'":'&#39;',
+        '>':'&gt;'
+      })[s]);
     }
 
     function spawnRipple(box){
@@ -341,26 +348,12 @@
         if(t<100) requestAnimationFrame(tick);
       })();
     }
-      let t = 0;
-      (function tick(){
-        fctx.globalCompositeOperation='lighter';
-        fctx.fillStyle='rgba(10,19,37,.18)'; fctx.fillRect(0,0,fw.width,fw.height);
-        parts.forEach(p=>{
-          p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.life--; 
-          const alpha = Math.max(0, Math.min(1, p.life/90));
-          fctx.fillStyle = `rgba(${200+rand(0,55)|0}, ${120+rand(0,135)|0}, ${40+rand(0,215)|0}, ${alpha})`;
-          fctx.beginPath(); fctx.arc(p.x,p.y,2,0,Math.PI*2); fctx.fill();
-        });
-        t++;
-        if(t<100) requestAnimationFrame(tick);
-      })();
-    }
 
     // ---------- Waves motion ----------
     function animateWaves(){
       const w1 = qs('#wave1'), w2 = qs('#wave2');
-      const k1 = w1.animate([{transform:'translateX(-10%)'},{transform:'translateX(10%)'}],{duration:7200,direction:'alternate',iterations:Infinity});
-      const k2 = w2.animate([{transform:'translateX(12%)'},{transform:'translateX(-12%)'}],{duration:6200,direction:'alternate',iterations:Infinity});
+      w1.animate([{transform:'translateX(-10%)'},{transform:'translateX(10%)'}],{duration:7200,direction:'alternate',iterations:Infinity});
+      w2.animate([{transform:'translateX(12%)'},{transform:'translateX(-12%)'}],{duration:6200,direction:'alternate',iterations:Infinity});
     }
     animateWaves();
 
@@ -374,8 +367,15 @@
     const starsBtn = qs('#starsBtn');
 
     function doFloat(){
-      createKrathong({name:nameEl.value, wish:wishEl.value});
-      if(!state.auto){ wishEl.value=''; }
+      try{
+        const el = createKrathong({name:nameEl.value, wish:wishEl.value});
+        if(!state.auto){ wishEl.value=''; }
+        // ensure visible on mobile
+        el.scrollIntoView({behavior:'smooth', block:'center'});
+      }catch(err){
+        console.error(err);
+        helperMsg('เกิดข้อผิดพลาดในการลอยกระทง');
+      }
     }
 
     floatBtn.addEventListener('click', doFloat);
@@ -447,6 +447,17 @@
       qsa('.bubble', stage).forEach(b=> b.remove());
     });
 
+    // ---------- Lightweight self-tests (console) ----------
+    (function selfTest(){
+      console.log('%c[SelfTest] escapeHtml', 'color:#9be7ff');
+      const raw = '<script>"\'' + '&';
+      const escaped = escapeHtml(raw);
+      console.assert(!escaped.includes('<') && !escaped.includes('>') && escaped.includes('&amp;'), 'escapeHtml failed');
+
+      console.log('%c[SelfTest] createKrathong', 'color:#9be7ff');
+      const before = state.items.length; createKrathong({name:'ทดสอบ', wish:'สมหวัง'});
+      console.assert(state.items.length === before + 1, 'createKrathong did not push to state');
+    })();
   </script>
 </body>
 </html>
