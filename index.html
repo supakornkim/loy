@@ -18,8 +18,21 @@
     }
     *{box-sizing:border-box}
     html,body{height:100%;margin:0;font-family:Prompt, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans Thai", sans-serif;background:linear-gradient(#060b1a,#0a1325 30%,#0a1325);color:var(--text)}
-    .app{display:grid;grid-template-columns:340px 1fr;gap:16px;height:100%;padding:16px}
-    @media (max-width:900px){.app{grid-template-columns:1fr}.panel{order:2;height:auto}}
+    .app{display:grid;grid-template-columns:340px 1fr;gap:16px;height:100dvh;padding:16px}
+    @media (max-width:900px){.app{grid-template-columns:1fr;gap:12px;height:auto;min-height:100dvh;padding:12px}.panel{order:2;height:auto}.stage{min-height:60dvh}}
+@media (max-width:600px){
+  body{font-size:15px}
+  .app{padding:12px 10px calc(12px + env(safe-area-inset-bottom));}
+  .panel{gap:10px}
+  .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(110px,1fr);grid-template-columns:none;overflow-x:auto;gap:8px;padding-bottom:6px;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory}
+  .chip{scroll-snap-align:start}
+  .mini{height:56px}
+  .row{flex-wrap:wrap}
+  .btn{width:100%}
+  .toolbar{left:50%;right:auto;transform:translateX(-50%);bottom:12px;top:auto}
+  .msg,.bubble{font-size:12px;max-width:80vw}
+  .stage{min-height:66dvh}
+}
 
     /* Left control panel */
     .panel{backdrop-filter: blur(8px);background:var(--panel);border:1px solid #223158;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
@@ -66,7 +79,10 @@
     .krathong svg{display:block}
     .ripples{position:absolute;inset:0;pointer-events:none}
 
-    .toolbar{position:absolute;top:12px;left:12px;display:flex;gap:8px;z-index:5}
+    .toolbar{position:absolute;top:12px;left:12px;display:flex;gap:8px;z-index:5;pointer-events:auto}
+    /* Improve mobile touch targets */
+    .btn, .chip{min-height:40px}
+    .stage{padding-bottom:env(safe-area-inset-bottom)}
   </style>
 </head>
 <body>
@@ -296,7 +312,7 @@
     // ---------- Fireworks Canvas ----------
     const fw = qs('#fw'); const fctx = fw.getContext('2d');
     function resizeFW(){ fw.width = stage.clientWidth; fw.height = stage.clientHeight; }
-    addEventListener('resize', resizeFW); resizeFW();
+    addEventListener('resize', resizeFW); addEventListener('orientationchange', resizeFW); if (window.visualViewport){ visualViewport.addEventListener('resize', resizeFW); } resizeFW();
 
     function firework(nx, ny){
       const x = nx * fw.width, y = ny * fw.height;
