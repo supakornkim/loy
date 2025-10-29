@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ลอยกระทงออนไลน์</title>
+  <meta name="description" content="เลือกกระทง เขียนคำอธิษฐาน แล้วปล่อยให้ลอยในสายน้ำ พร้อมเอฟเฟกต์คลื่นและแสงเทียน"/>
+  <style>
+    :root{
+      --bg:#0a1325;          /* sky */
+      --water:#0a1f3a;       /* water */
+      --water2:#0b2a54;      /* wave highlight */
+      --panel:#0e1730cc;     /* glass panel */
+      --text:#eaf2ff;
+      --accent:#ffd166;      /* candle */
+      --good:#00d084;
+      --muted:#90a4ae;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Prompt, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans Thai", sans-serif;background:linear-gradient(#060b1a,#0a1325 30%,#0a1325);color:var(--text)}
+    .app{display:grid;grid-template-columns:340px 1fr;gap:16px;height:100%;padding:16px}
+    @media (max-width:900px){.app{grid-template-columns:1fr}.panel{order:2;height:auto}}
+
+    /* Left control panel */
+    .panel{backdrop-filter: blur(8px);background:var(--panel);border:1px solid #223158;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
+    .title{font-weight:700;font-size:22px}
+    .row{display:flex;gap:8px;align-items:center}
+    .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .chip{border:1px solid #2b3b68;border-radius:12px;padding:6px 8px;cursor:pointer;background:#0e1d3a;transition:transform .12s ease, border-color .12s}
+    .chip:focus-visible{outline:2px solid #4b7bff}
+    .chip.active{border-color:#7aa2ff;box-shadow:0 0 0 1px #7aa2ff inset}
+    .mini{height:64px;border-radius:10px;display:grid;place-items:center;position:relative}
+
+    input[type="text"], textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #283a63;background:#0d1a36;color:var(--text)}
+    textarea{min-height:90px;resize:vertical}
+
+    .btn{appearance:none;border:none;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer;background:#335cff;color:white;box-shadow:0 8px 20px #335cff33}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .btn.secondary{background:#12224a;color:var(--text);border:1px solid #2b3b68;box-shadow:none}
+
+    .hint{font-size:12px;color:#b4c5ff}
+    .footer{margin-top:auto;font-size:12px;color:var(--muted)}
+
+    /* Stage */
+    .stage{position:relative;border-radius:16px;overflow:hidden;border:1px solid #223158;background:radial-gradient(1200px 400px at 50% -200px,#0f2144 0%,#081429 70%)}
+    .sky{position:absolute;inset:0;background:radial-gradient(800px 300px at 50% -120px,#1b2b55 0%,transparent 70%)}
+    .stars{position:absolute;inset:0;pointer-events:none}
+    .moon{position:absolute;top:40px;right:60px;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6cc 0%,#ffe58a 35%,#ffd36b 60%,#f7b84b 100%);box-shadow:0 0 40px #ffd36b88}
+
+    /* Water */
+    .water{position:absolute;left:0;right:0;bottom:0;height:54%;background:linear-gradient(#0b2040,#08203b 28%, var(--water) 60%);overflow:hidden}
+    .wave{position:absolute;left:-25%;right:-25%;height:55%;bottom:-10%;background:repeating-linear-gradient( to right, var(--water2) 0 6px, transparent 6px 20px);opacity:.18;border-radius:50%;filter:blur(6px)}
+
+    /* Messages */
+    .msg{position:absolute;left:50%;bottom:58%;transform:translateX(-50%);background:#0d1a36cc;border:1px solid #27406f;color:#cfe0ff;padding:8px 12px;border-radius:12px;backdrop-filter: blur(6px);font-size:13px;max-width:min(80%,560px)}
+
+    /* Bubble for wish text */
+    .bubble{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);background:#0d1a36cc;border:1px solid #27406f;color:#cfe0ff;padding:10px 12px;border-radius:12px;backdrop-filter: blur(6px);font-size:13px;max-width:240px;box-shadow:0 6px 18px #0006}
+    .bubble::after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border-width:8px 8px 0 8px;border-style:solid;border-color:#27406f transparent transparent transparent}
+    .bubble::before{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border-width:7px 7px 0 7px;border-style:solid;border-color:#0d1a36cc transparent transparent transparent}
+
+    .fw{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none}
+
+    /* Krathong base styles */
+    .krathong{position:absolute;will-change:transform;contain:layout paint;}
+    .krathong svg{display:block}
+    .ripples{position:absolute;inset:0;pointer-events:none}
+
+    .toolbar{position:absolute;top:12px;left:12px;display:flex;gap:8px;z-index:5}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="panel">
+      <div class="title">ลอยกระทงออนไลน์</div>
+      <div class="hint">เลือกกระทง เขียนชื่อ / คำอธิษฐาน แล้วกด “ลอยเลย!”</div>
+
+      <label class="row" style="margin-top:6px;font-weight:600">เลือกรูปแบบกระทง</label>
+      <div id="styles" class="chips" role="listbox" aria-label="ตัวเลือกกระทง">
+        <!-- Filled dynamically -->
+      </div>
+
+      <div class="row" style="margin-top:10px;gap:10px">
+        <div style="flex:1">
+          <label for="name">ชื่อผู้ลอย</label>
+          <input id="name" type="text" placeholder="เช่น ต้น (Ton)" maxlength="30" />
+        </div>
+      </div>
+      <label for="wish">คำอธิษฐาน / ข้อความบนกระทง</label>
+      <textarea id="wish" placeholder="พิมพ์คำอธิษฐานที่อยากฝากไปกับสายน้ำ..." maxlength="160"></textarea>
+
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button id="floatBtn" class="btn">ลอยเลย!</button>
+        <button id="autoBtn" class="btn secondary" title="ให้กระทงลอยเรื่อย ๆ">โหมดอัตโนมัติ</button>
+        <button id="clearBtn" class="btn secondary">เคลียร์สระ</button>
+      </div>
+
+      <div class="footer">Tip: พิมพ์ข้อความแล้วกด Enter เพื่อปล่อยกระทงทันที · สร้างลิงก์แชร์ได้จากไอคอน 🔗 มุมซ้ายบนของเวที</div>
+    </aside>
+
+    <main class="stage" id="stage" aria-label="เวทีลอยกระทง">
+      <div class="sky"></div>
+      <div class="stars" id="stars"></div>
+      <div class="moon" aria-hidden="true"></div>
+
+      <div class="water">
+        <div class="wave" id="wave1"></div>
+        <div class="wave" id="wave2" style="bottom:-18%;opacity:.22;filter:blur(10px)"></div>
+      </div>
+
+      <div class="msg" id="helper">พิมพ์คำอธิษฐาน แล้วกด “ลอยเลย!” (หรือกด Enter)</div>
+
+      <canvas class="fw" id="fw" width="300" height="150" aria-hidden="true"></canvas>
+
+      <div class="toolbar">
+        <button id="shareBtn" class="btn secondary" title="สร้างลิงก์แชร์ข้อความ">🔗 แชร์</button>
+        <button id="starsBtn" class="btn secondary" title="เปิด/ปิด ดาว">✨</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // ---------- Utilities ----------
+    const qs = (s,el=document)=>el.querySelector(s);
+    const qsa = (s,el=document)=>[...el.querySelectorAll(s)];
+    const rand = (a,b)=>Math.random()*(b-a)+a;
+
+    // ---------- Star field ----------
+    function drawStars(){
+      const box = qs('#stars');
+      box.innerHTML = '';
+      const N = 180;
+      for(let i=0;i<N;i++){
+        const s = document.createElement('div');
+        const size = Math.random()<.8 ? rand(1,2) : rand(2,3.5);
+        s.style.position='absolute';
+        s.style.width=size+'px'; s.style.height=size+'px';
+        s.style.left=rand(0,100)+'%'; s.style.top=rand(0,48)+'%';
+        s.style.background='#fff8cc'; s.style.borderRadius='50%';
+        s.style.opacity=rand(.3,1);
+        s.style.filter='drop-shadow(0 0 6px #fff6)';
+        s.animate([{opacity:.2},{opacity:1},{opacity:.2}],{duration:rand(4000,9000),iterations:Infinity,delay:rand(0,4000)});
+        box.appendChild(s);
+      }
+    }
+    drawStars();
+
+    // ---------- Krathong SVGs ----------
+    const SVGs = [
+      // 1: classic banana-leaf raft
+      ({label:'คลาสสิก',svg:(txt)=>`<svg width="100" height="80" viewBox="0 0 120 96" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="g1" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stop-color="#3bd17a"/>
+            <stop offset="100%" stop-color="#11894d"/>
+          </linearGradient>
+          <linearGradient id="g2" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stop-color="#f6c76b"/>
+            <stop offset="100%" stop-color="#e8a12a"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="60" cy="72" rx="40" ry="10" fill="#1b2f54" opacity=".55"/>
+        <g transform="translate(0,6)">
+          <path d="M20 68 Q60 84 100 68 L100 58 Q60 72 20 58 Z" fill="#3f2a11"/>
+          <path d="M20 58 Q60 72 100 58 Q60 44 20 58Z" fill="url(#g1)"/>
+          <g>
+            <rect x="57" y="10" width="6" height="24" fill="#9b5e1a"/>
+            <path d="M60 8 L70 24 L50 24 Z" fill="url(#g2)"/>
+            <circle cx="60" cy="6" r="3" fill="#ffd166"/>
+            <circle cx="60" cy="6" r="9" fill="#ffd16633"/>
+          </g>
+          <text x="60" y="54" fill="#fff" font-size="9" text-anchor="middle" font-weight="700">${txt}</text>
+        </g>
+      </svg>`}),
+      // 2: lotus style
+      ({label:'ดอกบัว',svg:(txt)=>`<svg width="100" height="80" viewBox="0 0 120 96" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="b1" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="#78e08f"/><stop offset="100%" stop-color="#2e864b"/></radialGradient>
+          <linearGradient id="b2" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#ffd166"/><stop offset="100%" stop-color="#ff9f1c"/></linearGradient>
+        </defs>
+        <ellipse cx="60" cy="72" rx="36" ry="8" fill="#1b2f54" opacity=".55"/>
+        <g transform="translate(0,8)">
+          <g fill="url(#b1)">
+            <path d="M60 64 C30 64 24 50 34 44 C40 40 50 42 60 38 C70 42 80 40 86 44 C96 50 90 64 60 64Z"/>
+            <path d="M60 56 C38 56 40 48 48 44 C54 41 60 42 60 38 C60 42 66 41 72 44 C80 48 82 56 60 56Z" opacity=".85"/>
+          </g>
+          <g>
+            <rect x="58" y="10" width="4" height="22" fill="#9b5e1a"/>
+            <path d="M60 6 L66 20 L54 20 Z" fill="url(#b2)"/>
+            <circle cx="60" cy="4" r="3" fill="#ffd166"/>
+            <circle cx="60" cy="4" r="8" fill="#ffd16633"/>
+          </g>
+          <text x="60" y="52" fill="#fff" font-size="9" text-anchor="middle" font-weight="700">${txt}</text>
+        </g>
+      </svg>`}),
+      // 3: modern minimal
+      ({label:'มินิมอล',svg:(txt)=>`<svg width="100" height="80" viewBox="0 0 120 96" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="m1" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#8be9fd"/><stop offset="100%" stop-color="#00bcd4"/></linearGradient>
+        </defs>
+        <ellipse cx="60" cy="72" rx="34" ry="8" fill="#1b2f54" opacity=".55"/>
+        <g transform="translate(0,8)">
+          <rect x="32" y="46" width="56" height="10" rx="5" fill="#123257"/>
+          <rect x="36" y="40" width="48" height="12" rx="6" fill="url(#m1)"/>
+          <g>
+            <rect x="58" y="12" width="4" height="18" fill="#a36a27"/>
+            <circle cx="60" cy="10" r="3" fill="#ffd166"/>
+            <circle cx="60" cy="10" r="8" fill="#ffd16633"/>
+          </g>
+          <text x="60" y="52" fill="#e9f6ff" font-size="9" text-anchor="middle" font-weight="700">${txt}</text>
+        </g>
+      </svg>`}),
+    ];
+
+    // Render style chips
+    const stylesBox = qs('#styles');
+    let currentStyle = 0;
+    SVGs.forEach((s,idx)=>{
+      const c = document.createElement('button');
+      c.className='chip'; c.setAttribute('role','option');
+      c.innerHTML = `<div class="mini">${s.svg('สุขสันต์')}</div><div style="text-align:center;font-size:12px;margin-top:4px;color:#cfe0ff">${s.label}</div>`;
+      c.addEventListener('click',()=>{
+        currentStyle = idx; updateActive();
+      });
+      stylesBox.appendChild(c);
+    });
+    function updateActive(){
+      qsa('.chip',stylesBox).forEach((el,i)=>el.classList.toggle('active', i===currentStyle));
+    }
+    updateActive();
+
+    // ---------- Floating logic ----------
+    const stage = qs('#stage');
+    const helper = qs('#helper');
+
+    const state = {
+      items:[],
+      auto:false,
+    };
+
+    function createKrathong({name, wish}){
+      const text = (name?name.trim():'' ) + (wish? (name? ' · ':'') + wish.trim(): '');
+      const safe = text || 'สุขกาย สุขใจ';
+      const el = document.createElement('div');
+      el.className='krathong';
+      el.dataset.text = safe; // keep full text for bubble
+      el.style.left = rand(5, 85) + '%';
+      el.style.bottom = rand(8, 40) + '%';
+      el.style.transform = `translate(-50%,0)`;
+      el.innerHTML = `
+        <div class="ripples"></div>
+        ${SVGs[currentStyle].svg(escapeHtml(safe).slice(0,22))}
+      `;
+      stage.appendChild(el);
+
+      const start = performance.now();
+      const speed = rand(10,18); // seconds to cross
+      const dir = Math.random()<.5 ? -1 : 1; // left/right drift
+      const amp = rand(4,9); // bobbing amplitude
+
+      const rippleBox = el.querySelector('.ripples');
+      spawnRipple(rippleBox);
+
+      function frame(t){
+        const dt = (t-start)/1000;
+        const drift = Math.sin(dt*0.6)*6 * dir; // side sway
+        const bob = Math.sin(dt*2.2) * amp;     // vertical bob
+        const x = (dt/speed)*110*dir;          // overall drift
+        el.style.transform = `translate(calc(-50% + ${drift + x}px), ${bob}px)`;
+      }
+      el._raf = requestAnimationFrame(function loop(ts){ frame(ts); el._raf = requestAnimationFrame(loop); });
+
+      el.addEventListener('click', (e)=>{ e.stopPropagation(); toggleBubble(el); sparkle(el); });
+      state.items.push(el);
+
+      if(state.items.length<=3) firework(rand(0.2,0.8), rand(0.1,0.5));
+      helper?.remove();
+      return el;
+    }
+
+    function escapeHtml(str){
+      return str.replace(/[&<>\"]/g, s=>({"&":"&amp;","<":"&lt;","^":"","\"":"&quot;",">":"&gt;"}[s]||s));
+    }
+
+    function spawnRipple(box){
+      const r = document.createElement('div');
+      r.style.position='absolute'; r.style.left='50%'; r.style.top='64%'; r.style.transform='translate(-50%,-50%)';
+      r.style.width='12px'; r.style.height='6px'; r.style.border='1px solid #7aa2ff66'; r.style.borderRadius='50%'; r.style.opacity='.7';
+      box.appendChild(r);
+      r.animate([
+        {transform:'translate(-50%,-50%) scale(1,1)', opacity:.6},
+        {transform:'translate(-50%,-50%) scale(2.5,2)', opacity:0}
+      ],{duration:1800, easing:'ease-out'}).onfinish = ()=>{ r.remove(); if(box.isConnected) setTimeout(()=>spawnRipple(box), rand(1000,2200)); };
+    }
+
+    // ---------- Fireworks Canvas ----------
+    const fw = qs('#fw'); const fctx = fw.getContext('2d');
+    function resizeFW(){ fw.width = stage.clientWidth; fw.height = stage.clientHeight; }
+    addEventListener('resize', resizeFW); resizeFW();
+
+    function firework(nx, ny){
+      const x = nx * fw.width, y = ny * fw.height;
+      const parts = [];
+      const N = 60;
+      for(let i=0;i<N;i++){
+        const a = (i/N)*Math.PI*2, sp = rand(1,3.5);
+        parts.push({x,y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - 1.6, life:rand(50,90)});
+      }
+      let t = 0;
+      (function tick(){
+        fctx.globalCompositeOperation='lighter';
+        fctx.fillStyle='rgba(10,19,37,.18)'; fctx.fillRect(0,0,fw.width,fw.height);
+        parts.forEach(p=>{
+          p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.life--; 
+          const alpha = Math.max(0, Math.min(1, p.life/90));
+          fctx.fillStyle = `rgba(${200+rand(0,55)|0}, ${120+rand(0,135)|0}, ${40+rand(0,215)|0}, ${alpha})`;
+          fctx.beginPath(); fctx.arc(p.x,p.y,2,0,Math.PI*2); fctx.fill();
+        });
+        t++;
+        if(t<100) requestAnimationFrame(tick);
+      })();
+    }
+
+    // ---------- Waves motion ----------
+    function animateWaves(){
+      const w1 = qs('#wave1'), w2 = qs('#wave2');
+      const k1 = w1.animate([{transform:'translateX(-10%)'},{transform:'translateX(10%)'}],{duration:7200,direction:'alternate',iterations:Infinity});
+      const k2 = w2.animate([{transform:'translateX(12%)'},{transform:'translateX(-12%)'}],{duration:6200,direction:'alternate',iterations:Infinity});
+    }
+    animateWaves();
+
+    // ---------- Controls ----------
+    const nameEl = qs('#name');
+    const wishEl = qs('#wish');
+    const floatBtn = qs('#floatBtn');
+    const autoBtn = qs('#autoBtn');
+    const clearBtn = qs('#clearBtn');
+    const shareBtn = qs('#shareBtn');
+    const starsBtn = qs('#starsBtn');
+
+    function doFloat(){
+      createKrathong({name:nameEl.value, wish:wishEl.value});
+      if(!state.auto){ wishEl.value=''; }
+    }
+
+    floatBtn.addEventListener('click', doFloat);
+    clearBtn.addEventListener('click', ()=>{
+      state.items.forEach(el=>{ cancelAnimationFrame(el._raf); el.remove(); });
+      state.items.length=0;
+    });
+    autoBtn.addEventListener('click', ()=>{
+      state.auto = !state.auto; autoBtn.classList.toggle('active', state.auto);
+      autoBtn.textContent = state.auto ? 'โหมดอัตโนมัติ (กำลังทำงาน)' : 'โหมดอัตโนมัติ';
+      if(state.auto){
+        (function loop(){ if(!state.auto) return; doFloat(); setTimeout(loop, rand(1600, 3600)); })();
+      }
+    });
+
+    starsBtn.addEventListener('click', ()=>{
+      const s = qs('#stars');
+      s.style.display = (s.style.display==='none')? '': 'none';
+    });
+
+    wishEl.addEventListener('keydown', (e)=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); doFloat(); }});
+
+    shareBtn.addEventListener('click', ()=>{
+      const payload = new URLSearchParams({n:nameEl.value||'', w:wishEl.value||'', s:String(currentStyle)}).toString();
+      const url = location.origin + location.pathname + '#' + payload;
+      navigator.clipboard?.writeText(url);
+      helperMsg('คัดลอกลิงก์สำหรับแชร์แล้ว!');
+    });
+
+    function helperMsg(text){
+      let m = document.createElement('div'); m.className='msg'; m.textContent=text; stage.appendChild(m);
+      setTimeout(()=> m.remove(), 2200);
+    }
+
+    // Deep‑linking to prefill
+    (function prefill(){
+      if(location.hash.length>1){
+        const params = new URLSearchParams(location.hash.slice(1));
+        nameEl.value = params.get('n')||'';
+        wishEl.value = params.get('w')||'';
+        const s = parseInt(params.get('s')||'0',10); if(!Number.isNaN(s) && SVGs[s]){ currentStyle=s; updateActive(); }
+      }
+    })();
+
+    // Sparkle & wish bubble
+    function sparkle(el){
+      const r = el.getBoundingClientRect();
+      const x = (r.left + r.width/2) / window.innerWidth;
+      const y = (r.top + r.height*0.2) / window.innerHeight;
+      firework(x,y);
+    }
+
+    function toggleBubble(el){
+      // remove others
+      qsa('.bubble', stage).forEach(b=> b.remove());
+      // toggle if exists inside this el
+      const existing = el.querySelector('.bubble');
+      if(existing){ existing.remove(); return; }
+      const b = document.createElement('div');
+      b.className = 'bubble';
+      b.textContent = el.dataset.text || '';
+      el.appendChild(b);
+      // auto-hide after 6s
+      setTimeout(()=>{ b.remove(); }, 6000);
+    }
+
+    // click on empty stage closes any bubble
+    stage.addEventListener('click', ()=>{
+      qsa('.bubble', stage).forEach(b=> b.remove());
+    });
+
+  </script>
+</body>
+</html>
