@@ -72,7 +72,7 @@
     .bubble::after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border-width:8px 8px 0 8px;border-style:solid;border-color:#27406f transparent transparent transparent}
     .bubble::before{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border-width:7px 7px 0 7px;border-style:solid;border-color:#0d1a36cc transparent transparent transparent}
 
-    .fw{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none}
+    .fw{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:3;background:transparent}
 
     /* Krathong base styles */
     .krathong{position:absolute;will-change:transform;contain:layout paint;}
@@ -322,6 +322,25 @@
         const a = (i/N)*Math.PI*2, sp = rand(1,3.5);
         parts.push({x,y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - 1.6, life:rand(50,90)});
       }
+      let t = 0;
+      (function tick(){
+        // Fade previous frame but keep canvas transparent using destination-out
+        fctx.globalCompositeOperation = 'destination-out';
+        fctx.fillStyle = 'rgba(0,0,0,0.2)';
+        fctx.fillRect(0,0,fw.width,fw.height);
+
+        // Draw sparks with additive blend
+        fctx.globalCompositeOperation = 'lighter';
+        parts.forEach(p=>{
+          p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.life--; 
+          const alpha = Math.max(0, Math.min(1, p.life/90));
+          fctx.fillStyle = `rgba(${200+rand(0,55)|0}, ${120+rand(0,135)|0}, ${40+rand(0,215)|0}, ${alpha})`;
+          fctx.beginPath(); fctx.arc(p.x,p.y,2,0,Math.PI*2); fctx.fill();
+        });
+        t++;
+        if(t<100) requestAnimationFrame(tick);
+      })();
+    }
       let t = 0;
       (function tick(){
         fctx.globalCompositeOperation='lighter';
